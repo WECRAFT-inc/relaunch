@@ -1118,7 +1118,7 @@ var ED={
     return api('/admin/news/'+encodeURIComponent(n.id),{method:'DELETE'}).then(function(){toast('Article supprimé.');return reloadBoot()},function(e){toast(esc(e.message))})},
   'events.del':function(b){var e=DATA.events.concat(DATA.past||[]).filter(function(x){return x.id===b.dataset.id})[0];if(!e)return;
     var pk=DATA.packs&&DATA.packs[e.pack],n=e.registered||0;
-    if(!confirm('Supprimer définitivement l\'event « '+e.n+' »'+(pk?' (modpack '+pk.name+')':' (sans modpack)')+' ?\n\nIl disparaît du site et du launcher'+(n?', avec ses '+n+' inscription'+(n>1?'s':''):'')+'. Pour le garder dans les events passés, choisis plutôt « Terminer ».'))return;
+    if(!confirm('Supprimer définitivement l\'event « '+e.n+' »'+(pk?' (modpack '+pk.name+')':e.pack?' (avec un modpack non publié)':' (sans modpack)')+' ?\n\nIl disparaît du site et du launcher'+(n?', avec ses '+n+' inscription'+(n>1?'s':''):'')+'. Pour le garder dans les events passés, choisis plutôt « Terminer ».'))return;
     return api('/admin/events/'+encodeURIComponent(e.id),{method:'DELETE'}).then(function(){toast('Event supprimé.');return saveExtra(e.id,0).catch(function(){}).then(reloadBoot)},function(x){toast(esc(x.message))})},
   'events.add':function(){return eventForm(null)},
   'events.edit':function(b){return eventForm(DATA.events.filter(function(e){return e.id===b.dataset.id})[0])},
@@ -1144,6 +1144,9 @@ function newsForm(n){
 function eventForm(e){
   var srv=[['','Aucun']].concat(Object.keys(DATA.servers||{}).map(function(k){return [k,DATA.servers[k].n||DATA.servers[k].name||k]}));
   var pk=[['','Aucun']].concat(Object.keys(DATA.packs||{}).map(function(k){return [k,DATA.packs[k].name||k]}));
+  // serveur ou modpack non publié : le garder dans la liste, sinon enregistrer l'effacerait
+  if(e&&e.server&&!(DATA.servers||{})[e.server])srv.push([e.server,'Serveur actuel (non publié)']);
+  if(e&&e.pack&&!(DATA.packs||{})[e.pack])pk.push([e.pack,'Modpack actuel (non publié)']);
   return edForm(e?'Modifier l\'event':'Nouvel event',[
     {k:'n',l:'Nom',req:1},{k:'date',l:'Date et heure',t:'dt',half:1,req:1},{k:'slots',l:'Places (0 = illimité)',t:'num',half:1},
     {k:'server',l:'Serveur',t:'sel',opts:srv,half:1},{k:'pack',l:'Modpack',t:'sel',opts:pk,half:1},
