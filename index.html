@@ -548,7 +548,7 @@ details{position:relative}
         <article class="space reveal" style="--g:#ff8a3d"><span class="ic" data-ic="grid"></span><h3>WeCraft</h3><p>Ton launcher de base. Instances, modpacks Modrinth, CurseForge et Prism : tout s'installe et se range tout seul.</p><small>Instances</small></article>
         <article class="space reveal" style="--g:#a78bfa"><span class="ic" data-ic="rocket"></span><h3>ReLaunch</h3><p>Les events de la communauté. Le bon modpack et le bon serveur, en un clic, sans rien configurer.</p><small>Events</small></article>
         <article class="space reveal" style="--g:#f472b6"><span class="ic" data-ic="play"></span><h3>WeLive</h3><p>Le meilleur du contenu Minecraft francophone, façon plateforme de streaming : vidéos, lives et recommandations.</p><small>Contenus</small></article>
-        <article class="space reveal" style="--g:#3fd08a"><span class="ic" data-ic="user"></span><h3>ReLink</h3><p>Ton compte : Éclats, boutique, skins, quêtes et amis. Tu te connectes avec Discord.</p><small>Compte</small></article>
+        <article class="space reveal" style="--g:#3fd08a"><span class="ic" data-ic="user"></span><h3>ReLink</h3><p>Ton compte : Éclats, boutique, skins, quêtes et la liaison avec Discord, Twitch et Microsoft.</p><small>Compte</small></article>
       </div>
     </div>
   </section>
@@ -614,7 +614,7 @@ details{position:relative}
       <div class="sechead center reveal"><span class="eyebrow">Questions fréquentes</span><h2 class="h2" data-ct="faq.title">Tout ce qu'il faut savoir.</h2></div>
       <div class="faq reveal" id="faqList">
         <details open><summary>ReLaunch est-il gratuit ?</summary><p>Oui. Le launcher, les modpacks et les events sont gratuits. La boutique propose des cosmétiques, des skins du launcher et le Premium, payables en Éclats.</p></details>
-        <details><summary>Faut-il un compte pour l'utiliser ?</summary><p>Non, ReLaunch se lance sans connexion. Pour jouer à une instance WeCraft, il faut un compte Minecraft officiel, connecté dans ReLaunch ou via le launcher officiel. Ton compte ReLink, créé avec Discord, débloque les Éclats, les quêtes, la boutique et tes skins.</p></details>
+        <details><summary>Faut-il un compte pour l'utiliser ?</summary><p>Non, ReLaunch se lance sans connexion. Pour jouer à une instance WeCraft, il faut un compte Minecraft officiel, connecté dans ReLaunch ou via le launcher officiel. Ton compte ReLink (Discord, Twitch, Microsoft ou identifiant et mot de passe) débloque les Éclats, les quêtes, la boutique et tes skins.</p></details>
         <details><summary>Est-ce que ça remplace le launcher officiel ?</summary><p>ReLaunch peut lancer tes instances lui-même ou passer par le launcher officiel, selon ton réglage. Il ne modifie jamais les fichiers du launcher officiel sans en faire une sauvegarde.</p></details>
         <details><summary>Mes données sont-elles en sécurité ?</summary><p>Chaque mise à jour de ReLaunch est signée et vérifiée avant d'être installée. ReLaunch ne lit pas les jetons de session du launcher officiel. Le site ne dépose aucun cookie, et la politique de confidentialité liste ce qui est enregistré.</p></details>
         <details><summary>Que sont les Éclats ?</summary><p>La monnaie de l'écosystème ReLaunch. Tu en gagnes avec les quêtes, les streaks et les events, et tu les dépenses dans la boutique.</p></details>
@@ -784,7 +784,7 @@ function loadPublic(){
     DATA.site=r[1].ok||r[2].ok||r[4].ok?true:(r[2].e&&r[2].e.status===404?false:null);
     if(r[2].ok){DATA.siteEvents=true;DATA.events=(r[2].v.events||[]).map(function(e){e.slots=+e.slots||0;return e});DATA.past=r[2].v.past||[]}else DATA.siteEvents=false;
     DATA.shop=r[3].ok?(r[3].v.items||[]):null;
-    DATA.auth=r[4].ok?r[4].v:{discord:null,microsoft:null,legacy:true};
+    DATA.auth=r[4].ok?r[4].v:{discord:null,twitch:null,microsoft:null,password:false,legacy:true};
     norm();renderAll();
   });
 }
@@ -853,11 +853,11 @@ function refreshEventsMine(){
   api('/site/events',{keep:true}).then(function(v){DATA.events=v.events||[];DATA.past=v.past||[];norm();renderEventsEverywhere()},function(){});
 }
 
-/* ---------- Discord (connexion à ReLink) et Microsoft (liaison Minecraft uniquement) ---------- */
+/* ---------- Connexions OAuth (Discord, Twitch, Microsoft) ---------- */
 function RED(){return location.origin+location.pathname}
 function rnd(n){var a=new Uint8Array(n||24);crypto.getRandomValues(a);return Array.from(a,function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
 function b64url(buf){return btoa(String.fromCharCode.apply(null,new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
-var PROV={discord:{n:'Discord',cls:'discord',ic:'discord'},microsoft:{n:'Microsoft',cls:'ms',ic:'microsoft'}};
+var PROV={discord:{n:'Discord',cls:'discord',ic:'discord'},twitch:{n:'Twitch',cls:'twitch',ic:'twitch'},microsoft:{n:'Microsoft',cls:'ms',ic:'microsoft'}};
 function startOAuth(p,mode){
   if(DATA.demo){toast('Aperçu : la connexion est désactivée avec les données d\'exemple.');return}
   var cfg=DATA.auth||{},cid=cfg[p];
@@ -866,9 +866,10 @@ function startOAuth(p,mode){
   var go2=function(url){sset('rl_oauth',JSON.stringify(st));location.href=url};
   var q=function(o){return Object.keys(o).map(function(k){return k+'='+encodeURIComponent(o[k])}).join('&')};
   if(p==='discord')return go2('https://discord.com/oauth2/authorize?'+q({client_id:cid,response_type:'code',redirect_uri:RED(),scope:'identify email',state:st.s,prompt:'none'}));
+  if(p==='twitch')return go2('https://id.twitch.tv/oauth2/authorize?'+q({client_id:cid,response_type:'code',redirect_uri:RED(),scope:'user:read:email',state:st.s}));
   st.v=rnd(48);
   crypto.subtle.digest('SHA-256',new TextEncoder().encode(st.v)).then(function(h){
-    go2('https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?'+q({client_id:cid,response_type:'code',response_mode:'query',redirect_uri:RED(),scope:'XboxLive.signin offline_access',state:st.s,code_challenge:b64url(h),code_challenge_method:'S256',prompt:'select_account'}));
+    go2('https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?'+q({client_id:cid,response_type:'code',response_mode:'query',redirect_uri:RED(),scope:mode==='mc'?'XboxLive.signin offline_access':'openid profile email XboxLive.signin',state:st.s,code_challenge:b64url(h),code_challenge_method:'S256',prompt:'select_account'}));
   });
 }
 function oauthCallback(){
@@ -885,6 +886,11 @@ function oauthCallback(){
   if(st.m==='login')p=api('/site/auth/'+st.p,{method:'POST',body:body,auth:false}).then(afterAuth,function(e){
     if(e.status===404&&st.p==='discord')return api('/auth/discord',{method:'POST',body:{code:body.code,redirect_uri:body.redirect_uri},auth:false}).then(function(d){return afterAuth({access_token:d.access_token,is_new_user:d.is_new_user})});
     throw e;
+  });
+  else if(st.m==='link')p=api('/site/me/link/'+st.p,{method:'POST',body:body}).then(function(d){
+    toast(name+' est lié à ton compte.');
+    if(d.minecraft)toast(d.minecraft.ok?'Compte Minecraft '+esc(d.minecraft.minecraftName||'')+' lié'+(d.minecraft.reward?' : +'+fmt(d.minecraft.reward)+' Éclats !':'.'):'Minecraft : '+esc(d.minecraft.error));
+    return loadMe();
   });
   else p=api('/me/minecraft/microsoft',{method:'POST',body:body}).then(function(d){toast('Compte Minecraft '+esc(d.minecraftName||'')+' lié'+(d.reward?' : +'+fmt(d.reward)+' Éclats !':'.'));return loadMe()});
   return p.then(function(){return st},function(e){toast(esc(e.message));return st});
@@ -1209,7 +1215,7 @@ function netbar(){
 function renderAll(){netbar();homeRender();if(S.view!=='accueil'&&RENDER[S.view])RENDER[S.view]()}
 
 /* ---------- Vue Compte ---------- */
-var S={view:'accueil',tab:'apercu',newsF:'Tout',liveF:'Tout'};
+var S={view:'accueil',tab:'apercu',newsF:'Tout',liveF:'Tout',authMode:'login'};
 function need(key,path,fallback){
   if(ACD[key]!==undefined)return ACD[key];
   ACD[key]=null;
@@ -1218,13 +1224,35 @@ function need(key,path,fallback){
 }
 function loadingPanel(){return '<div class="panel"><div class="skel" style="min-height:140px"></div></div>'}
 function errPanel(d){return '<div class="panel"><p class="sub">'+esc(d.__err)+'</p><button class="btn sm" data-act="reloadTab" style="align-self:flex-start">Réessayer</button></div>'}
-/* ReLink se connecte uniquement avec Discord. */
 function authView(){
-  var on=!!(DATA.auth||{}).discord;
+  var A=DATA.auth||{},reg=S.authMode==='register';
+  var pv=['discord','twitch','microsoft'].map(function(p){var on=!!A[p];return '<button class="btn '+PROV[p].cls+'" data-act="oauth" data-p="'+p+'"'+(on?'':' disabled title="Pas encore disponible"')+'>'+ic(PROV[p].ic,18)+(reg?'S\'inscrire':'Continuer')+' avec '+PROV[p].n+'</button>'}).join('');
+  var pw=A.password!==false&&!A.legacy;
   return '<div class="panel auth">'+
-    '<div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px"><img src="'+LOGO+'" alt="" width="42" height="68"><h2 style="font:700 24px var(--f-display);letter-spacing:-.02em">Connecte-toi à ReLink</h2><p class="sub" style="max-width:40ch">Avec ton compte Discord, le même que dans ReLaunch. La première connexion crée ton compte.</p></div>'+
-    '<div class="prov"><button class="btn discord" data-act="oauth" data-p="discord"'+(on?'':' disabled title="Service ReLink injoignable"')+'>'+ic('discord',18)+'Continuer avec Discord</button></div>'+
-    '<p class="hint" style="text-align:center">En te connectant, tu confirmes avoir lu la <a href="confidentialite.html">politique de confidentialité</a>.</p></div>';
+    '<div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px"><img src="'+LOGO+'" alt="" width="42" height="64"><h2 style="font:800 26px var(--f-display);letter-spacing:-.02em">'+(reg?'Crée ton compte ReLink':'Connecte-toi à ReLink')+'</h2><p class="sub" style="max-width:40ch">'+(reg?'Un seul compte pour le launcher et le site. À la création, tu choisiras ton nom d\'affichage.':'Le même compte que dans ReLaunch. Choisis comment te connecter.')+'</p></div>'+
+    '<div class="seg" role="tablist"><button data-act="authMode" data-m="login" aria-pressed="'+!reg+'">Connexion</button><button data-act="authMode" data-m="register" aria-pressed="'+reg+'">Créer un compte</button></div>'+
+    '<div class="prov">'+pv+'</div>'+
+    (pw?'<div class="or">ou</div><form class="form" id="pwForm" novalidate>'+
+      '<label class="field"><span>Identifiant</span><input type="text" id="pwUser" autocomplete="username" maxlength="24" placeholder="3 à 24 caractères"></label>'+
+      '<label class="field"><span>Mot de passe</span><input type="password" id="pwPass" autocomplete="'+(reg?'new-password':'current-password')+'" maxlength="200"'+(reg?' placeholder="10 caractères minimum"':'')+'></label>'+
+      (reg?'<label class="field"><span>Confirme le mot de passe</span><input type="password" id="pwPass2" autocomplete="new-password" maxlength="200"></label>':'')+
+      '<span class="err" id="pwErr"></span><button class="btn pri" type="submit" id="pwGo">'+(reg?'Créer mon compte':'Se connecter')+'</button>'+
+      (reg?'<span class="hint">En créant un compte, tu confirmes avoir lu la <a href="confidentialite.html">politique de confidentialité</a>. Avec Discord, Twitch ou Microsoft, la première connexion crée aussi ton compte. Tu pourras lier les autres ensuite.</span>':'<span class="hint">Pas encore de compte ? <a href="#" data-act="authMode" data-m="register" style="color:var(--ember-2)">Crée-le en 30 secondes</a>.</span>')+
+    '</form>':'<p class="hint" style="text-align:center">La connexion par identifiant et mot de passe arrive bientôt.</p>')+
+    '</div>';
+}
+function bindPwForm(){
+  var f=$('pwForm');if(!f)return;
+  f.addEventListener('submit',function(e){
+    e.preventDefault();if(DATA.demo){toast('Aperçu : la connexion est désactivée.');return}
+    var reg=S.authMode==='register',u=$('pwUser').value.trim(),p=$('pwPass').value,err=$('pwErr');
+    if(!/^[A-Za-z0-9_.-]{3,24}$/.test(u)){err.textContent='Identifiant : 3 à 24 caractères parmi lettres, chiffres, point, tiret et tiret bas.';return}
+    if(reg&&p.length<10){err.textContent='Le mot de passe doit faire au moins 10 caractères.';return}
+    if(reg&&p!==$('pwPass2').value){err.textContent='Les deux mots de passe ne correspondent pas.';return}
+    if(!p){err.textContent='Entre ton mot de passe.';return}
+    var b=$('pwGo');b.disabled=true;b.textContent=reg?'Création…':'Connexion…';err.textContent='';
+    api(reg?'/site/auth/register':'/site/auth/login',{method:'POST',body:{username:u,password:p},auth:false}).then(afterAuth).catch(function(x){err.textContent=x.message;b.disabled=false;b.textContent=reg?'Créer mon compte':'Se connecter'});
+  });
 }
 function questRow(q){
   var cat={streak:'Série',event:'Event',general:'Quête'}[q.category]||'Quête';
@@ -1238,7 +1266,16 @@ function streakBlock(s){
   return '<b style="font:800 30px var(--f-display)">'+fmt(s.current)+' jour'+(s.current>1?'s':'')+'</b><div class="streak">'+['1','2','3','4','5','6','7'].map(function(d,i){return '<u class="'+(i<days?'on':'')+'">'+d+'</u>'}).join('')+'</div><span class="sub">Record : '+fmt(s.longest)+' j'+(s.dailyReward?' · +'+fmt(s.dailyReward)+' Éclats par jour joué':'')+'</span>'+(M?'<div class="miles">'+M+'</div>':'');
 }
 function providerRows(){
-  return '<div class="li"><span class="ic" style="background:#5865f2;color:#fff">'+IC.discord+'</span><div class="grow"><b>Discord</b><small>Ta connexion à ReLink, sur le site et dans le launcher</small></div><div class="end"><span class="ok">'+IC.check+'Lié</span></div></div>';
+  var P=ME.providers||{},A=DATA.auth||{},legacy=ME.legacy;
+  var rows=['discord','twitch','microsoft'].map(function(p){
+    var on=!!P[p],v=PROV[p],tag;
+    if(on)tag='<span class="ok">'+IC.check+'Lié</span>'+(p==='discord'&&ME.discordIsKey?'':(legacy?'':'<button class="btn sm ghost" data-act="unlink" data-p="'+p+'">Retirer</button>'));
+    else tag=legacy||!A[p]?'<span class="pill">Bientôt</span>':'<button class="btn sm" data-act="link" data-p="'+p+'">Lier</button>';
+    var sub=on?(p==='discord'&&ME.discordIsKey?'Compte créé avec Discord':'Connexion possible avec '+v.n):p==='microsoft'?'Se connecter avec Microsoft et lier ton compte Minecraft':'Ajoute un moyen de te connecter';
+    return '<div class="li"><span class="ic" style="'+(p==='discord'?'background:#5865f2;color:#fff':p==='twitch'?'background:#9146ff;color:#fff':'color:#fff')+'">'+IC[v.ic]+'</span><div class="grow"><b>'+v.n+'</b><small>'+sub+'</small></div><div class="end">'+tag+'</div></div>';
+  });
+  if(!legacy)rows.push('<div class="li"><span class="ic" style="color:var(--ember-2)">'+IC.key+'</span><div class="grow"><b>Identifiant et mot de passe</b><small>'+(P.password?'Identifiant : '+esc(P.password.username):'Facultatif : pour te connecter sans service tiers')+'</small></div><div class="end">'+(P.password?'<span class="ok">'+IC.check+'Actif</span><button class="btn sm ghost" data-act="unlink" data-p="password">Retirer</button>':'<button class="btn sm" data-act="tab" data-t="securite">Définir</button>')+'</div></div>');
+  return rows.join('');
 }
 function mcRow(){
   var u=ME.user;
@@ -1250,8 +1287,8 @@ RENDER.compte=function(){
   if(!ME){
     if(token()&&!DATA.demo){v.innerHTML='<div class="wrap"><div class="vhero"><span class="eyebrow">Mon espace</span><h1>Ton compte ReLink.</h1></div>'+loadingPanel()+'</div>';return}
     v.innerHTML='<div class="wrap"><div class="vhero"><span class="eyebrow">Mon espace</span><h1>Ton compte ReLink.</h1><p class="lead">Tes Éclats, tes quêtes, tes skins et tes amis te suivent du launcher au site.</p></div>'+authView()+
-      '<div class="g3" style="margin-top:16px"><div class="panel"><span class="eclat">Éclats</span><p class="sub">Gagne-les avec les quêtes et les events, dépense-les dans la boutique.</p></div><div class="panel"><b>Quêtes et streaks</b><p class="sub">Retrouve tes quêtes et ta série en cours.</p></div><div class="panel"><b>Comptes liés</b><p class="sub">Relie ton pseudo Minecraft à ton compte ReLink.</p></div></div></div>';
-    return;
+      '<div class="g3" style="margin-top:16px"><div class="panel"><span class="eclat">Éclats</span><p class="sub">Gagne-les avec les quêtes et les events, dépense-les dans la boutique.</p></div><div class="panel"><b>Quêtes et streaks</b><p class="sub">Retrouve tes quêtes et ta série en cours.</p></div><div class="panel"><b>Comptes liés</b><p class="sub">Discord, Twitch ou Microsoft : connecte-toi avec celui que tu préfères.</p></div></div></div>';
+    bindPwForm();return;
   }
   var u=ME.user,tabs=[['apercu','Vue d\'ensemble'],['quetes','Quêtes'],['skins','Skins'],['boutique','Boutique'],['amis','Amis'],['comptes','Comptes liés'],['securite','Profil et sécurité']];
   if(!tabs.some(function(t){return t[0]===S.tab}))S.tab='apercu';
@@ -1299,11 +1336,14 @@ RENDER.compte=function(){
       '<div class="panel" style="margin-top:16px"><header><h2>Mes amis</h2><span class="sub">'+fmt((F.friends||[]).length)+'</span></header><div>'+((F.friends||[]).map(function(x){return person(x,'<button class="btn sm ghost" data-act="friendRm" data-id="'+fid(x)+'">Retirer</button>')}).join('')||'<p class="sub">Pas encore d\'amis. Ajoute-les avec leur nom d\'affichage.</p>')+'</div></div>'+
       ((F.outgoing||[]).length?'<div class="panel" style="margin-top:16px"><header><h2>Demandes envoyées</h2></header><div>'+F.outgoing.map(function(x){return person(x,'<span class="pill">En attente</span>')}).join('')+'</div></div>':''));
   }else if(S.tab==='comptes'){
-    body='<div class="panel"><header><h2>Connexion</h2></header><div>'+providerRows()+'</div></div><div class="panel" style="margin-top:16px"><header><h2>Minecraft</h2></header><div>'+mcRow()+'</div><p class="sub">La liaison passe par Microsoft. ReLaunch ne voit jamais ton mot de passe.</p></div>';
+    body='<div class="panel"><header><h2>Moyens de connexion</h2><span class="sub">Garde-en au moins un</span></header><div>'+providerRows()+'</div></div><div class="panel" style="margin-top:16px"><header><h2>Minecraft</h2></header><div>'+mcRow()+'</div><p class="sub">La liaison passe par Microsoft. ReLaunch ne voit jamais ton mot de passe.</p></div>';
   }else{
     var SE=need('sessions','/me/sessions'),P=ME.providers||{};
     body='<div class="g2"><form class="panel form" id="nameForm"><header><h2>Nom d\'affichage</h2></header><label class="field"><span>Visible par les autres joueurs</span><input type="text" id="dnName" maxlength="32" value="'+esc(u.pseudo)+'"></label><span class="err" id="dnErr"></span><button class="btn pri" type="submit" style="justify-self:start"'+(ME.legacy?' disabled':'')+'>Enregistrer</button></form>'+
       '<form class="panel form" id="mailForm"><header><h2>E-mail</h2></header><label class="field"><span>Facultatif</span><input type="email" id="emAddr" maxlength="254" value="'+esc(u.email)+'" placeholder="toi@exemple.fr"></label><span class="err" id="emErr"></span><button class="btn" type="submit" style="justify-self:start">Enregistrer</button></form></div>'+
+      (ME.legacy?'':'<form class="panel form" id="passForm" style="margin-top:16px"><header><h2>'+(P.password?'Changer de mot de passe':'Identifiant et mot de passe')+'</h2><span class="sub">'+(P.password?'Les autres sessions seront fermées':'Pour te connecter sans Discord, Twitch ni Microsoft')+'</span></header><div class="g2">'+
+        (P.password?'<label class="field"><span>Mot de passe actuel</span><input type="password" id="psCur" autocomplete="current-password"></label>':'<label class="field"><span>Identifiant</span><input type="text" id="psUser" maxlength="24" autocomplete="username" placeholder="3 à 24 caractères"></label>')+
+        '<label class="field"><span>Nouveau mot de passe</span><input type="password" id="psNew" autocomplete="new-password" placeholder="10 caractères minimum"></label></div><span class="err" id="psErr"></span><button class="btn pri" type="submit" style="justify-self:start">'+(P.password?'Changer':'Activer')+'</button></form>')+
       '<div class="panel" style="margin-top:16px"><header><h2>Sessions ouvertes</h2></header><div>'+(SE===null?'<div class="skel"></div>':SE.__err?'<p class="sub">'+esc(SE.__err)+'</p>':(SE.sessions||[]).filter(function(x){return !x.revoked_at}).map(function(x){var cur=x.id===SE.current_session_id,b=(String(x.user_agent||'').match(/ReLaunch|Electron|Firefox|Edg|OPR|Chrome|Safari/)||['Appareil'])[0].replace('Edg','Edge').replace('Electron','ReLaunch');return '<div class="li"><div class="grow"><b>'+esc(b)+(cur?' · cette session':'')+'</b><small>Ouverte le '+esc(ago(x.created_at))+'</small></div><div class="end">'+(cur?'<span class="ok">'+IC.check+'Active</span>':'<button class="btn sm ghost" data-act="revoke" data-id="'+esc(x.id)+'">Fermer</button>')+'</div></div>'}).join(''))+'</div></div>'+
       '<div class="panel" style="margin-top:16px"><header><h2>Mes données</h2></header><p class="sub">Tu peux demander une copie ou la suppression de ton compte et de ses données'+(CONFIG.contact?' : écris à <a href="mailto:'+esc(CONFIG.contact)+'">'+esc(CONFIG.contact)+'</a>':'')+'. La <a href="confidentialite.html#droits">politique de confidentialité</a> explique comment.</p></div>'+
       '<div class="row" style="margin-top:16px"><button class="btn" data-act="logout">Se déconnecter</button></div>';
@@ -1322,6 +1362,10 @@ function bindAccForms(){
     api('/site/me/display-name',{method:'PUT',body:{name:v}}).then(function(d){ME.user.pseudo=d.pseudo;renderAcc();RENDER.compte();toast('Nom d\'affichage mis à jour.')},function(x){$('dnErr').textContent=x.message})};
   if((f=$('mailForm')))f.onsubmit=function(e){e.preventDefault();var m=$('emAddr').value.trim();
     api('/profile',{method:'PUT',body:{pseudo:ME.user.pseudo,email:m}}).then(function(){ME.user.email=m;toast('E-mail enregistré.')},function(x){$('emErr').textContent=x.message})};
+  if((f=$('passForm')))f.onsubmit=function(e){e.preventDefault();var P=ME.providers||{},n=$('psNew').value,body={password:n};
+    if(n.length<10){$('psErr').textContent='10 caractères minimum.';return}
+    if(P.password)body.current_password=$('psCur').value;else{body.username=$('psUser').value.trim();if(!/^[A-Za-z0-9_.-]{3,24}$/.test(body.username)){$('psErr').textContent='Identifiant : 3 à 24 caractères parmi lettres, chiffres, point, tiret et tiret bas.';return}}
+    api('/site/me/password',{method:'PUT',body:body}).then(function(d){toast(P.password?'Mot de passe changé. Tes autres sessions sont fermées.':'Connexion par identifiant activée : '+esc(d.username)+'.');ME.providers.password={username:d.username};delete ACD.sessions;RENDER.compte()},function(x){$('psErr').textContent=x.message})};
 }
 function guard(p){return p.catch(function(e){toast(esc(e.message))})}
 function refreshMe(){return api(ME&&ME.legacy?'/me':'/site/me').then(function(d){if(ME.legacy){ME.user.eclats=d.eclats||0}else{var n=normMe(d);ME.user=n.user;ME.providers=n.providers}renderAcc();if(S.view==='compte')RENDER.compte()},function(){})}
@@ -1416,7 +1460,12 @@ var ACT={
   demo:function(){enterDemo()},
   leaveDemo:function(){DATA.demo=false;ME=null;ACD={};DATA.siteEvents=false;DATA.events=[];DATA.past=[];loadPublic().then(loadMe).then(function(){renderAcc();adminUI();renderAll()})},
   oauth:function(b){startOAuth(b.dataset.p,'login')},
-  linkMc:function(){if(demoBlock())return;startOAuth('microsoft','mc')},
+  link:function(b){if(demoBlock())return;startOAuth(b.dataset.p,'link')},
+  linkMc:function(){if(demoBlock())return;if(ME&&ME.legacy)startOAuth('microsoft','mc');else startOAuth('microsoft','link')},
+  unlink:function(b){if(demoBlock())return;var p=b.dataset.p,n=p==='password'?'la connexion par mot de passe':PROV[p].n;
+    confirmBox('Retirer '+esc(n)+' ?','Tu ne pourras plus te connecter avec '+esc(n)+'. Tes Éclats, skins et amis restent sur ton compte.','Retirer').then(function(ok){if(!ok)return;
+      guard(api('/site/me/link/'+p,{method:'DELETE'}).then(function(){toast(esc(n.charAt(0).toUpperCase()+n.slice(1))+' retiré.');return loadMe()}))})},
+  authMode:function(b){S.authMode=b.dataset.m;RENDER.compte()},
   logout:function(){
     var t=token();closeModal(true);
     var done=function(){setToken(null);ME=null;ACD={};setEdit(false);adminUI();renderAcc();S.tab='apercu';if(S.view==='compte')RENDER.compte();refreshEventsMine();toast('Tu es déconnecté.')};
@@ -1476,9 +1525,9 @@ function enterDemo(){
     {id:'e5',n:'Terres Brûlées · Acte II',date:iso(16,21),server:'s1',pack:'m5',state:'upcoming',slots:300,registered:41,desc:'Nouvelles zones, nouveau boss et quêtes d\'event.'}];
   DATA.past=[{id:'e1',n:'Ouverture des Terres Brûlées',date:iso(-6,21)}];
   DATA.shop=[{id:1,item_key:'chest',name:'Coffre mystère',description:'Un cosmétique au hasard.',price_eclats:300,pack_quantity:1},{id:2,item_key:'premium',name:'Premium · 1 mois',price_eclats:900,promo_price:750,promo_active:1,pack_quantity:1,max_total:50,purchased_total:38}];
-  DATA.auth={discord:'x',microsoft:'x'};
+  DATA.auth={discord:'x',twitch:'x',microsoft:'x',password:true};
   CT.videos=[{t:'Les 10 mods qui changent tout en 1.21',by:'Tonton Redstone',dur:'18:42',cat:'Technique',url:''},{t:'J\'ai survécu 100 jours sur une île',by:'Garo_Live',dur:'42:10',cat:'Survie',url:''}];
-  ME=normMe({user:{id:'9000',pseudo:'Alex_Braise',eclats:2450,minecraftName:'AlexBraise'},providers:{discord:{}},discordIsKey:true});
+  ME=normMe({user:{id:'9000',pseudo:'Alex_Braise',eclats:2450,minecraftName:'AlexBraise'},providers:{discord:{},password:{username:'alex'}},discordIsKey:true});
   ACD={quests:{quests:[{id:'q1',category:'general',title:'Lier ton compte Microsoft',desc:'Une fois par compte',reward:1000,done:false},{id:'q2',category:'streak',title:'Jouer 3 jours d\'affilée',reward:150,done:true,claimed:true},{id:'q3',category:'event',title:'Participer à Néon Night',reward:300,done:false}],streak:{current:4,longest:9,dailyReward:5,milestones:[{day:3,bonus:20},{day:7,bonus:40},{day:14,bonus:80}]}},
     rewards:{referral_code:'BRAISE42',referral_count:2},lme:{launcherSkins:['pixel']},purchases:{purchases:[{name:'Coffre mystère',quantity:1,eclats_spent:300,status:'delivered',created_at:iso(-3,15)}]},
     friends:{friends:[{id:'1',pseudo:'Lyra_Craft',minecraftName:'Lyra'}],incoming:[{id:'2',pseudo:'Garo_Live'}],outgoing:[]},sessions:{sessions:[{id:'a',user_agent:'Chrome',created_at:iso(0,9)},{id:'b',user_agent:'ReLaunch',created_at:iso(-2,20)}],current_session_id:'a'}};
