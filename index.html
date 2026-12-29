@@ -924,8 +924,8 @@ var SKINS=[
 function shot(id){return 'assets/accueil-'+id+'.webp'}
 function skinSw(s){var p=pal(s.id);return 'linear-gradient(135deg,'+p[0]+','+p[1]+')'}
 function shotHTML(s){return '<img class="mock" src="'+shot(s.id)+'" width="1600" height="1001" alt="Accueil de ReLaunch avec le skin '+esc(s.n)+'">'}
-$('heroMock').innerHTML=shotHTML(SKINS[new Date().getMonth()===11&&new Date().getDate()<31?1:0]);
-var D={skin:'noel',auto:true};
+$('heroMock').innerHTML=shotHTML(SKINS[0]);
+var D={skin:'classique',auto:true};
 function renderDesign(anim){
   $('picker').innerHTML=SKINS.map(function(s){return '<button class="pick" data-skin="'+s.id+'" aria-pressed="'+(D.skin===s.id)+'"><span class="sw" style="--sw:url('+shot(s.id)+')"></span><span><b>'+esc(s.n)+'</b><small>'+esc(s.u)+'</small></span></button>'}).join('');
   var s=SKINS.filter(function(x){return x.id===D.skin})[0];
