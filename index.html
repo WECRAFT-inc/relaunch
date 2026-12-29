@@ -723,7 +723,17 @@ var TXT_DEF={};
 document.querySelectorAll('[data-ct]').forEach(function(e){TXT_DEF[e.dataset.ct]=e.textContent});
 var FAQ_DEF=[].map.call(document.querySelectorAll('#faqList details'),function(d){return {q:d.querySelector('summary').textContent,a:d.querySelector('p').textContent}});
 var MQ_DEF=['Modpacks prêts à jouer','Events communautaires','WeLive','Skins du launcher','Quêtes et streaks','Mises à jour signées','Fabric','Forge','NeoForge','Quilt','Liquid Glass','Éclats'];
-var CT={texts:{},faq:null,marquee:null,videos:null,links:null};
+/* Inscrits en dehors de ReLaunch (candidatures d'un autre site…), réglés par l'équipe : { idEvent: nombre }.
+   Rangés dans le contenu du site (clé event_extra) et ajoutés aux inscriptions réelles, à l'affichage. */
+var EXTRA_LOCAL=null; // valeur tout juste enregistrée : le Worker garde l'ancienne en cache 15 s
+function extraOf(id){var n=Math.round(Number(CT.extra&&CT.extra[id]));return n>0?Math.min(n,100000):0}
+function regsOf(e){return (e.registered||0)+extraOf(e.id)}
+function saveExtra(id,n){
+  if((n||0)===extraOf(id))return Promise.resolve();
+  var next=Object.assign({},CT.extra);if(n>0)next[id]=n;else delete next[id];
+  return saveContent('event_extra',next).then(function(){CT.extra=EXTRA_LOCAL=next});
+}
+var CT={extra:{},texts:{},faq:null,marquee:null,videos:null,links:null};
 
 /* ---------- Worker ReLink ---------- */
 var TK='rl_site_token';
@@ -795,6 +805,7 @@ function loadPublic(){
 function applyContent(d){
   d=d||{};
   CT.texts=d.texts&&typeof d.texts==='object'?d.texts:{};
+  CT.extra=EXTRA_LOCAL||(d.event_extra&&typeof d.event_extra==='object'?d.event_extra:{});
   CT.faq=Array.isArray(d.faq)?d.faq:null;
   CT.marquee=Array.isArray(d.marquee)?d.marquee:null;
   CT.videos=Array.isArray(d.videos)?d.videos:null;
@@ -1105,6 +1116,10 @@ var ED={
   'news.edit':function(b){return newsForm(DATA.news.filter(function(n){return n.id===b.dataset.id})[0])},
   'news.del':function(b){var n=DATA.news.filter(function(x){return x.id===b.dataset.id})[0];if(!n||!confirm('Supprimer l\'article « '+n.t+' » pour tout le monde ? (site et launcher)'))return;
     return api('/admin/news/'+encodeURIComponent(n.id),{method:'DELETE'}).then(function(){toast('Article supprimé.');return reloadBoot()},function(e){toast(esc(e.message))})},
+  'events.del':function(b){var e=DATA.events.concat(DATA.past||[]).filter(function(x){return x.id===b.dataset.id})[0];if(!e)return;
+    var pk=DATA.packs&&DATA.packs[e.pack],n=e.registered||0;
+    if(!confirm('Supprimer définitivement l\'event « '+e.n+' »'+(pk?' (modpack '+pk.name+')':' (sans modpack)')+' ?\n\nIl disparaît du site et du launcher'+(n?', avec ses '+n+' inscription'+(n>1?'s':''):'')+'. Pour le garder dans les events passés, choisis plutôt « Terminer ».'))return;
+    return api('/admin/events/'+encodeURIComponent(e.id),{method:'DELETE'}).then(function(){toast('Event supprimé.');return saveExtra(e.id,0).catch(function(){}).then(reloadBoot)},function(x){toast(esc(x.message))})},
   'events.add':function(){return eventForm(null)},
   'events.edit':function(b){return eventForm(DATA.events.filter(function(e){return e.id===b.dataset.id})[0])},
   'events.done':function(b){if(!confirm('Marquer cet event comme terminé ? Il passera dans les events passés.'))return;
@@ -1133,11 +1148,12 @@ function eventForm(e){
     {k:'n',l:'Nom',req:1},{k:'date',l:'Date et heure',t:'dt',half:1,req:1},{k:'slots',l:'Places (0 = illimité)',t:'num',half:1},
     {k:'server',l:'Serveur',t:'sel',opts:srv,half:1},{k:'pack',l:'Modpack',t:'sel',opts:pk,half:1},
     {k:'state',l:'État',t:'sel',opts:[['upcoming','À venir'],['open','Inscriptions ouvertes'],['live','En cours'],['draft','Brouillon'],['done','Terminé']],half:1},
+    {k:'extra',l:'Inscrits en dehors de ReLaunch',t:'num',h:'Ajoutés aux '+((e&&e.registered)||0)+' inscrits du site et du launcher. Par exemple, les candidatures acceptées ailleurs.'},
     {k:'desc',l:'Description',t:'area',rows:4},{k:'requireMicrosoft',l:'Compte Minecraft officiel obligatoire',t:'chk'}
-  ],e?{n:e.n,date:toLocalInput(e.date),slots:e.slots,server:e.server||'',pack:e.pack||'',state:e.state,desc:e.desc,requireMicrosoft:e.requireMicrosoft}:{state:'upcoming',slots:0}).then(function(v){
+  ],e?{n:e.n,date:toLocalInput(e.date),slots:e.slots,server:e.server||'',pack:e.pack||'',state:e.state,desc:e.desc,requireMicrosoft:e.requireMicrosoft,extra:extraOf(e.id)}:{state:'upcoming',slots:0,extra:0}).then(function(v){
     if(!v)return;var body={n:v.n,date:v.date,slots:Math.max(0,Math.round(v.slots||0)),server:v.server||null,pack:v.pack||null,state:v.state,desc:v.desc,requireMicrosoft:v.requireMicrosoft};
     var p=e?api('/admin/events/'+encodeURIComponent(e.id),{method:'PUT',body:body}):api('/admin/events',{method:'POST',body:Object.assign({id:slug(v.n)},body)});
-    return p.then(function(){toast(e?'Event mis à jour.':'Event créé.');return reloadBoot()},function(x){toast(esc(x.message))});
+    return p.then(function(r){toast(e?'Event mis à jour.':'Event créé.');var id=e?e.id:r&&r.id;return (id?saveExtra(id,Math.max(0,Math.round(v.extra||0))).catch(function(){}):Promise.resolve()).then(reloadBoot)},function(x){toast(esc(x.message))});
   });
 }
 function partnerForm(p){
@@ -1173,7 +1189,7 @@ var STATE_LBL={upcoming:'À venir',open:'Inscriptions ouvertes',live:'En cours',
 function evBtn(e){
   if(!DATA.siteEvents)return '<span class="sub">Inscription depuis ReLaunch</span>';
   if(e.me)return '<span class="ok">'+IC.check+'Inscrit</span><button class="btn sm ghost" data-act="unregister" data-id="'+esc(e.id)+'">Annuler</button>';
-  if(e.slots&&e.registered>=e.slots)return '<span class="pill">Complet</span>';
+  if(e.slots&&regsOf(e)>=e.slots)return '<span class="pill">Complet</span>';
   return '<button class="btn sm pri" data-act="register" data-id="'+esc(e.id)+'">M\'inscrire</button>';
 }
 /* Images des actus et des events : celles des encarts de l'accueil du launcher (« cards » du bootstrap).
@@ -1190,11 +1206,11 @@ function eventCard(e,big){
   var im=cardImg('',e.n);
   var srv=DATA.servers&&DATA.servers[e.server],pk=DATA.packs&&DATA.packs[e.pack];
   var meta=[srv&&(srv.n||srv.name),pk&&pk.name].filter(Boolean).map(esc).join(' · ');
-  var pct=e.slots?Math.min(100,Math.round((e.registered||0)/e.slots*100)):0;
-  return '<article class="ecard">'+edbRec('events',e.id,'<button data-ed="events.done" title="Terminer">Terminer</button>')+'<div class="cv'+(im?' thumb':'')+'" style="'+(big?'height:200px;':'')+cvImg(im)+grad(e.id+e.n)+'"><span class="tag" style="--t:'+(e.state==='live'?'#dc2626':'#c2410c')+'">'+esc(STATE_LBL[e.state]||'Event')+'</span></div><div class="bd">'+
+  var pct=e.slots?Math.min(100,Math.round(regsOf(e)/e.slots*100)):0;
+  return '<article class="ecard">'+edbRec('events',e.id,'<button data-ed="events.done" title="Terminer">Terminer</button><button class="del" data-ed="events.del" title="Supprimer" aria-label="Supprimer l\'event">✕</button>')+'<div class="cv'+(im?' thumb':'')+'" style="'+(big?'height:200px;':'')+cvImg(im)+grad(e.id+e.n)+'"><span class="tag" style="--t:'+(e.state==='live'?'#dc2626':'#c2410c')+'">'+esc(STATE_LBL[e.state]||'Event')+'</span></div><div class="bd">'+
     (dt(e.date)?'<span class="count" data-cd="'+esc(e.date)+'">'+cd(e.date)+'</span>':'')+'<h3>'+esc(e.n)+'</h3>'+(e.desc?'<p>'+esc(e.desc)+'</p>':'')+
     '<div class="row" style="gap:6px">'+(meta?'<span class="badge">'+meta+'</span>':'')+(e.requireMicrosoft?'<span class="badge ms">'+ic('microsoft',11)+'Compte Minecraft officiel</span>':'')+'</div>'+
-    (e.registered!=null&&DATA.siteEvents?'<div><span class="sub">'+fmt(e.registered)+(e.slots?' / '+fmt(e.slots):'')+' inscrit'+(e.registered>1?'s':'')+'</span>'+(e.slots?'<div class="slots"><i style="--p:'+pct+'%"></i></div>':'')+'</div>':'')+
+    (e.registered!=null&&DATA.siteEvents?'<div><span class="sub">'+fmt(regsOf(e))+(e.slots?' / '+fmt(e.slots):'')+' inscrit'+(regsOf(e)>1?'s':'')+'</span>'+(e.slots?'<div class="slots"><i style="--p:'+pct+'%"></i></div>':'')+'</div>':'')+
     '<div class="ft"><span class="viewers">'+when(e.date)+'</span>'+evBtn(e)+'</div></div></article>';
 }
 /* Photos de profil et bannières Twitch (relevées le 29/12/2026). Si le Worker renvoie un jour « avatar » et « banner »
@@ -1400,7 +1416,7 @@ RENDER.actus=function(){
 RENDER.events=function(){
   $('v-events').innerHTML='<div class="wrap"><div class="vhero"><span class="eyebrow">Events</span><h1>Les prochains rendez-vous.</h1><p class="lead">Inscris-toi ici ou dans le launcher. Le jour J, le modpack est déjà prêt et le serveur t\'attend.</p></div>'+edAdd('events','Nouvel event')+
     '<div class="cards3">'+(DATA.state==='loading'?skel(3):DATA.events.length?DATA.events.map(function(e){return eventCard(e,true)}).join(''):emptyBox('Aucun event annoncé pour l\'instant.'))+'</div>'+
-    (DATA.past.length?'<h2 class="h2" style="font-size:26px;margin:56px 0 18px">Events passés</h2><div class="cards3">'+DATA.past.map(function(p){return '<article class="ecard"><div class="cv" style="height:120px;'+grad(p.id+p.n)+';filter:saturate(.6)"><span class="tag">Terminé</span></div><div class="bd"><h3>'+esc(p.n)+'</h3><p>'+esc(shortDate(p.date))+'</p></div></article>'}).join('')+'</div>':'')+'</div>';
+    (DATA.past.length?'<h2 class="h2" style="font-size:26px;margin:56px 0 18px">Events passés</h2><div class="cards3">'+DATA.past.map(function(p){return '<article class="ecard">'+(EDIT?'<div class="edb" data-k="events" data-id="'+esc(p.id)+'"><button class="del" data-ed="events.del" title="Supprimer" aria-label="Supprimer l\'event">✕</button></div>':'')+'<div class="cv" style="height:120px;'+grad(p.id+p.n)+';filter:saturate(.6)"><span class="tag">Terminé</span></div><div class="bd"><h3>'+esc(p.n)+'</h3><p>'+esc(shortDate(p.date))+'</p></div></article>'}).join('')+'</div>':'')+'</div>';
 };
 /* ---------- WeLive ---------- */
 function ytId(u){var m=String(u||'').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([A-Za-z0-9_-]{11})/);return m?m[1]:''}
