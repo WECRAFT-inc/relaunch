@@ -124,16 +124,16 @@ section.sec{padding:110px 0;position:relative;scroll-margin-top:72px}
 
 /* two-week phase */
 .twp{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:54px;align-items:center}
-.chart{position:relative;padding:22px 22px 14px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.03),transparent),var(--night-2)}
-.chart svg{display:block;width:100%;height:auto;overflow:visible}
-.chart text{fill:var(--ink-3);font:500 11px var(--f-mono)}
-.chart .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);margin-top:8px}
-.chart .legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:8px}
-.chart .note{position:absolute;right:20px;top:18px;font:500 11px var(--f-mono);color:var(--ink-3)}
-.draw{stroke-dasharray:var(--len);stroke-dashoffset:0;transition:stroke-dashoffset 2.6s cubic-bezier(.4,0,.2,1)}
-.js .chart.pre .draw{stroke-dashoffset:var(--len)}
-.chart .pin{transition:opacity .5s,transform .5s;transform-box:fill-box;transform-origin:center}
-.js .chart.pre .pin{opacity:0;transform:translateY(6px)}
+.twp.solo{grid-template-columns:minmax(0,1fr)}.twp.solo .reasons{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.now{border-radius:20px;border:1px solid var(--line);background:var(--night-2);overflow:hidden}
+.now h3{font:700 17px var(--f-display);padding:22px 24px 16px}
+.now button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;align-items:center;padding:14px 24px;border-top:1px solid var(--line);transition:background .2s}
+.now button:hover{background:rgba(255,255,255,.035)}.now button:focus-visible{outline:2px solid var(--ember-2);outline-offset:-2px}
+.now .th{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,var(--a),var(--b))}
+.now .th img{width:100%;height:100%;object-fit:cover}
+.now small{display:block;font:500 12px var(--f-mono);color:var(--ember-2);margin-bottom:4px}
+.now b{display:block;font-size:15.5px;line-height:1.3}.now p{font-size:13.5px;color:var(--ink-2);margin-top:3px}
+@media(max-width:520px){.now button{grid-template-columns:84px minmax(0,1fr);gap:12px;padding:14px 16px}.now h3{padding:18px 16px 14px}}
 .reasons{display:grid;gap:14px;margin-top:30px}
 .reason{display:grid;grid-template-columns:42px minmax(0,1fr);gap:14px;align-items:start}
 .reason .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(255,138,61,.12);color:var(--ember-2)}
@@ -377,7 +377,7 @@ textarea{min-height:110px;resize:vertical}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   html{scroll-behavior:auto}
-  .js .reveal.pre,.js .chart.pre .draw,.js .chart.pre .pin{transform:none;opacity:1;filter:none;stroke-dashoffset:0}
+  .js .reveal.pre{transform:none;opacity:1;filter:none;stroke-dashoffset:0}
 }
 </style>
 <style>
@@ -552,8 +552,8 @@ body.gated #v-compte{padding-top:28px}
       <div class="reveal">
         <div class="sechead" style="margin-bottom:0">
           <span class="eyebrow" data-ct="twp.eyebrow">La two-week Minecraft phase</span>
-          <h2 class="h2">Deux semaines à fond, puis plus rien&nbsp;? <span class="fire">Plus avec nous.</span></h2>
-          <p class="lead" data-ct="twp.lead" data-multi>Tout le monde la connaît : on relance Minecraft, on y passe ses soirées, et deux semaines plus tard le jeu prend la poussière. ReLaunch fait disparaître ce creux en te donnant toujours une raison de revenir.</p>
+          <h2 class="h2">Deux semaines à fond, puis plus rien&nbsp;? <span class="fire">Il y a de quoi revenir.</span></h2>
+          <p class="lead" data-ct="twp.lead" data-multi>Tout le monde la connaît : on relance Minecraft, on y passe ses soirées, et deux semaines plus tard le jeu prend la poussière. Avec ReLaunch, tu retrouves au même endroit des events, des créateurs et des quêtes.</p>
         </div>
         <div class="reasons">
           <div class="reason"><span class="ic" data-ic="calendar"></span><div><b data-ct="twp.r1.t">Des events à rejoindre</b><p data-ct="twp.r1.d" data-multi>Le modpack s'installe tout seul, le serveur est prêt : tu cliques, tu joues.</p></div></div>
@@ -561,11 +561,7 @@ body.gated #v-compte{padding-top:28px}
           <div class="reason"><span class="ic" data-ic="flame"></span><div><b data-ct="twp.r3.t">Des quêtes et des streaks</b><p data-ct="twp.r3.d" data-multi>Chaque jour joué compte. Les quêtes rapportent des Éclats à dépenser dans la boutique.</p></div></div>
         </div>
       </div>
-      <figure class="chart reveal" id="chart" style="margin:0" aria-label="Courbe illustrative de l'envie de jouer sur 60 jours, sans ReLaunch puis avec ReLaunch">
-        <span class="note">Courbe illustrative</span>
-        <svg viewBox="0 0 600 300" id="chartSvg" role="img"></svg>
-        <figcaption class="legend"><span><i style="background:#5b5e6b"></i>Minecraft, la plupart du temps</span><span><i style="background:linear-gradient(90deg,#ff8a3d,#ffb347)"></i>Avec ReLaunch</span></figcaption>
-      </figure>
+      <div class="now reveal" id="now" hidden></div>
     </div>
   </section>
 
@@ -982,28 +978,6 @@ renderDesign(false);
 var designVisible=false;
 setInterval(function(){if(!D.auto||!designVisible||reduced||S.view!=='accueil')return;var i=SKINS.findIndex(function(s){return s.id===D.skin});D.skin=SKINS[(i+1)%SKINS.length].id;renderDesign(true)},4200);
 
-/* ---------- Courbe de la two-week phase ---------- */
-(function(){
-  function x(d){return 52+d*9} function y(v){return 252-v*2.05}
-  function smooth(P){var d='M'+P[0][0].toFixed(1)+' '+P[0][1].toFixed(1);for(var i=0;i<P.length-1;i++){var p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)}return d}
-  function pts(a){return a.map(function(p){return [x(p[0]),y(p[1])]})}
-  var grey=pts([[0,18],[3,82],[7,94],[11,80],[14,52],[17,22],[21,9],[30,5],[45,3],[60,2]]);
-  var ember=pts([[0,18],[3,80],[7,90],[11,76],[14,66],[17,88],[22,70],[28,90],[34,74],[40,92],[46,76],[52,90],[60,84]]);
-  var pins=[[17,88,'Event'],[28,90,'Nouveau modpack'],[40,92,'Saison 3'],[52,90,'Quête']];
-  var g='';
-  [0,50,100].forEach(function(v){g+='<line x1="52" x2="592" y1="'+y(v)+'" y2="'+y(v)+'" stroke="rgba(255,255,255,.06)"/>'});
-  [[0,'Jour 0'],[14,'Jour 14'],[30,'Jour 30'],[60,'Jour 60']].forEach(function(t){g+='<text x="'+x(t[0])+'" y="282" text-anchor="'+(t[0]===0?'start':t[0]===60?'end':'middle')+'">'+t[1]+'</text>'});
-  g+='<text x="14" y="'+y(50)+'" transform="rotate(-90 14 '+y(50)+')" text-anchor="middle">Envie de jouer</text>';
-  g+='<line x1="'+x(14)+'" x2="'+x(14)+'" y1="'+y(100)+'" y2="'+y(0)+'" stroke="rgba(255,255,255,.22)" stroke-dasharray="4 5"/><text x="'+(x(14)+6)+'" y="'+(y(8))+'" style="fill:#a8a9b4">la chute</text>';
-  var ed=smooth(ember);
-  g+='<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a3d" stop-opacity=".28"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></linearGradient><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#c2410c"/><stop offset=".4" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs>';
-  g+='<path d="'+ed+' L'+x(60)+' '+y(0)+' L'+x(0)+' '+y(0)+' Z" fill="url(#ga)" class="pin"/>';
-  g+='<path class="draw" d="'+smooth(grey)+'" fill="none" stroke="#5b5e6b" stroke-width="2.6" stroke-linecap="round"/>';
-  g+='<path class="draw" d="'+ed+'" fill="none" stroke="url(#gl)" stroke-width="3.4" stroke-linecap="round"/>';
-  pins.forEach(function(p,i){g+='<g class="pin" style="transition-delay:'+(1.2+i*.25)+'s"><circle cx="'+x(p[0])+'" cy="'+y(p[1])+'" r="5" fill="#ffb347" stroke="#0d0f15" stroke-width="2.5"/><text x="'+x(p[0])+'" y="'+(y(p[1])-14)+'" text-anchor="middle" style="fill:#f1efe9;font-weight:600">'+p[2]+'</text></g>'});
-  $('chartSvg').innerHTML=g;
-  document.querySelectorAll('#chartSvg .draw').forEach(function(p){p.style.setProperty('--len',Math.ceil(p.getTotalLength())+'px')});
-})();
 
 /* ---------- Braises du héros ---------- */
 (function(){
@@ -1031,7 +1005,7 @@ $('hero').addEventListener('mouseleave',function(){var m=$('stage').querySelecto
 
 /* ---------- Apparitions au défilement ---------- */
 function armReveal(scope){
-  var els=(scope||document).querySelectorAll('.reveal,#chart');
+  var els=(scope||document).querySelectorAll('.reveal');
   if(!('IntersectionObserver' in window)||reduced)return;
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.remove('pre');io.unobserve(e.target)}})},{threshold:.15});
   els.forEach(function(el,i){var r=el.getBoundingClientRect();if(r.top>innerHeight*.92){el.classList.add('pre');el.style.transitionDelay=(i%4)*.07+'s';io.observe(el)}});
@@ -1265,9 +1239,24 @@ function liveCard(p){
 function skel(n,h){var s='';for(var i=0;i<(n||3);i++)s+='<div class="skel" style="min-height:'+(h||260)+'px"></div>';return s}
 function emptyBox(t){return '<div class="empty">'+t+'</div>'}
 function homeRender(){
+  renderNow();
   var E=DATA.events.slice(0,3),L=DATA.partners.filter(function(p){return p.live});if(!L.length)L=DATA.partners.filter(function(p){return p.featured});
   $('homeEvents').innerHTML=DATA.state==='loading'?skel(3):E.length?E.map(function(e){return eventCard(e)}).join(''):emptyBox('Aucun event annoncé pour l\'instant. Les prochains arrivent ici et dans le launcher.');
   $('homeLive').innerHTML=DATA.state==='loading'?skel(3):L.length?L.slice(0,3).map(liveCard).join(''):emptyBox('Aucun créateur en direct en ce moment.');
+}
+/* « En ce moment » : uniquement de vraies données (prochain event, dernière actu, créateurs). Rien à montrer : le bloc disparaît. */
+function renderNow(){
+  var rows=[],e=DATA.events.filter(function(x){var d=dt(x.date);return x.state!=='draft'&&x.state!=='done'&&(x.state==='live'||(d&&d>Date.now()))})[0],
+    n=DATA.news.filter(function(x){return !e||x.t.trim().toLowerCase()!==e.n.trim().toLowerCase()})[0], // l'actu qui annonce l'event ferait doublon
+    L=DATA.partners.filter(function(p){return p.live}),F=DATA.partners.filter(function(p){return p.featured});
+  function row(v,img,seed,k,t,d){return '<button data-view="'+v+'"><span class="th" style="'+grad(seed)+'">'+(img?'<img src="'+esc(img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</span><span><small>'+k+'</small><b>'+esc(t)+'</b>'+(d?'<p>'+esc(d)+'</p>':'')+'</span></button>'}
+  if(e&&(isAdm()||secOn('events'))){var r=regsOf(e);rows.push(row('events',cardImg('',e.n),e.id+e.n,e.state==='live'?'Event en cours':'Prochain event',e.n,when(e.date)+(e.slots&&r?' · '+fmt(r)+' / '+fmt(e.slots)+' inscrits':'')))}
+  if(n&&(isAdm()||secOn('actus')))rows.push(row('actus',cardImg(n.id,n.t),n.id,'Dernière actu',n.t,n.date));
+  if(L.length&&(isAdm()||secOn('welive')))rows.push(row('welive',L[0].banner||L[0].avatar,L[0].id,'En direct',L[0].n+(L.length>1?' et '+(L.length-1)+' autre'+(L.length>2?'s':''):''),L[0].cat));
+  else if(F.length&&(isAdm()||secOn('welive')))rows.push(row('welive',F[0].banner||F[0].avatar,F[0].id,'Créateurs à suivre',F.slice(0,3).map(function(p){return p.n}).join(', '),''));
+  if(!rows.length&&DATA.state==='loading'){$('now').hidden=false;$('now').innerHTML='<h3>En ce moment</h3><div class="skel" style="min-height:190px;border-radius:0"></div>';return}
+  $('now').hidden=!rows.length;$('now').parentNode.classList.toggle('solo',!rows.length);
+  $('now').innerHTML='<h3>En ce moment</h3>'+rows.join('');
 }
 function renderEventsEverywhere(){homeRender();if(S.view==='events')RENDER.events();if(S.view==='compte'&&S.tab==='apercu')RENDER.compte()}
 function netbar(){
@@ -1574,6 +1563,7 @@ function applyFlags(){
     if(!secOn('boutique'))css.push('[data-t="boutique"]','[data-tab="boutique"]');
     if(!secOn('amis'))css.push('[data-t="amis"]');
   }
+  renderNow();
   $('secCss').textContent=css.length?css.join(',')+'{display:none!important}':'';
   var g=gateKind(),was=document.body.classList.contains('gated');
   document.body.classList.toggle('gated',!!g);$('gate').hidden=!g;
