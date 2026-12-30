@@ -1488,18 +1488,22 @@ RENDER.partenaires=function(){
 };
 
 /* ---------- Téléchargement ----------
-   Les liens /releases/latest/download/<fichier> visent toujours la dernière version publiée.
-   L'API de GitHub ne sert qu'à afficher le numéro, la taille et l'empreinte : sans elle, la page marche quand même. */
+   La version la plus récente est choisie PAR NUMÉRO, comme dans le launcher (update/release.ts) : le « latest » de GitHub
+   peut rester sur une ancienne version, car toutes les releases du dépôt ont la même date de création.
+   Il ne sert que de secours, quand l'API de GitHub ne répond pas. */
 var DLF={win:'ReLaunch.exe',deb:'ReLaunch.deb',arch:'ReLaunch.pkg.tar.xz',app:'ReLaunch.AppImage'};
 var REL=null,relAsked=false;
 function osGuess(){var u=navigator.userAgent||'';return /Android|iPhone|iPad|Mobile/i.test(u)?'mobile':/Windows/i.test(u)?'win':/Mac/i.test(u)?'mac':/Linux|X11/i.test(u)?'linux':''}
+function relKey(r){var m=/^v?(\d+)\.(\d+)\.(\d+)(?:-(rc|beta)\.?(\d+)?)?/i.exec(r.tag_name||'');return m?[+m[1],+m[2],+m[3],!m[4]?2:/rc/i.test(m[4])?1:0,+m[5]||0]:null}
+function relCmp(a,b){var x=relKey(a),y=relKey(b);for(var i=0;i<5;i++)if(x[i]!==y[i])return y[i]-x[i];return 0}
+function relBeta(r){return !!r.prerelease||/-beta/i.test(r.tag_name)} // « -beta » compte même sans la case pre-release
 function relName(r){return String(r.tag_name||'').replace(/^v/,'')}
 function loadRel(){
   if(relAsked)return;relAsked=true;
   var ctl=('AbortController' in window)?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},8000);
-  fetch('https://api.github.com/repos/'+CONFIG.releases+'/releases?per_page=15',{headers:{Accept:'application/vnd.github+json'},signal:ctl?ctl.signal:undefined,referrerPolicy:'no-referrer'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(l){
-    l=l.filter(function(r){return !r.draft&&r.assets});
-    REL={ok:l.filter(function(r){return !r.prerelease}),beta:l[0]&&l[0].prerelease?l[0]:null};
+  fetch('https://api.github.com/repos/'+CONFIG.releases+'/releases?per_page=30',{headers:{Accept:'application/vnd.github+json'},signal:ctl?ctl.signal:undefined,referrerPolicy:'no-referrer'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(l){
+    l=l.filter(function(r){return !r.draft&&relKey(r)&&r.assets&&asset(r,'win')}).sort(relCmp);
+    REL={ok:l.filter(function(r){return !relBeta(r)}),beta:l[0]&&relBeta(l[0])?l[0]:null};
     if(S.view==='telechargement')RENDER.telechargement();
   }).catch(function(){relAsked=false}).then(function(){clearTimeout(tm)});
 }
@@ -1509,7 +1513,7 @@ function dlInfo(k){ // fichier absent de la dernière version : on prend la plus
   if(!REL)return out;
   for(var i=0;i<REL.ok.length;i++){var a=asset(REL.ok[i],k);if(!a)continue;
     out.size=Math.round(a.size/1e6)+' Mo';out.sha=/^sha256:/.test(a.digest||'')?a.digest.slice(7):'';
-    if(i){out.url=safeUrl(a.browser_download_url)||out.url;out.old=relName(REL.ok[i])}
+    out.url=safeUrl(a.browser_download_url)||out.url;if(i)out.old=relName(REL.ok[i]);
     return out}
   return out;
 }
