@@ -488,11 +488,11 @@ body.gated #v-compte{padding-top:28px}
 .dlf .hd{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .dlf small,.dlnote{color:var(--ink-2);font-size:14px;line-height:1.55}
 .cmd{display:flex;align-items:center;gap:8px;border-radius:10px;background:var(--night);border:1px solid var(--line);padding:6px 6px 6px 12px;min-width:0}
-.cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font:500 13px var(--f-mono);color:var(--ink)}
+.cmd code{flex:1;min-width:0;overflow-wrap:anywhere;padding:4px 0;font:500 13px var(--f-mono);color:var(--ink)}
 .dlsha{margin-top:24px}.dlsha summary{cursor:pointer;color:var(--ink-2);font-weight:600}.dlsha dl{display:grid;gap:12px;margin-top:14px}
 .dlsha dt{font-weight:600;font-size:14px}.dlsha dd{font:500 12px/1.5 var(--f-mono);color:var(--ink-2);word-break:break-all;margin:0}
 @media(max-width:860px){.dlg{grid-template-columns:minmax(0,1fr)}.dlf .hd{flex-wrap:wrap}}</style>
-<script>document.documentElement.classList.add('veil');setTimeout(function(){document.documentElement.classList.remove('veil')},4000)</script>
+<script>document.documentElement.classList.add('veil');setTimeout(function(){document.documentElement.classList.remove('veil')},7000)</script>
 </head>
 <body>
 
@@ -1543,7 +1543,7 @@ RENDER.telechargement=function(){
 /* ---------- État piloté par le panel (GET /flags?site=relaunch) ----------
    Maintenance, connexion obligatoire et sections. Les admins voient toujours tout.
    Worker injoignable : le site reste ouvert, avec le dernier état connu. */
-var FL=null,FLKEY='',ME_DONE=false;
+var FL=null,FLKEY='',ME_DONE=false,FL_DONE=false; // FL_DONE : le panel a répondu (ou échoué), on peut montrer la page
 function isAdm(){return !!(ME&&ME.isAdmin&&!DATA.demo)}
 function secOn(k){return !(FL&&FL.sections&&FL.sections[k]===false)}
 function canView(v){return isAdm()||secOn(v)||(v==='compte'&&S.login&&!ME)} // S.login : connexion de l'équipe (#equipe)
@@ -1560,7 +1560,7 @@ function loadFlags(){
     var k=JSON.stringify(f);if(k===FLKEY)return;FLKEY=k;FL=f;adminUI();
   },function(){});
 }
-function unveil(){if(!gateKind()||!token()||ME_DONE)root.classList.remove('veil')}
+function unveil(){if(!FL_DONE)return;if(!gateKind()||!token()||ME_DONE)root.classList.remove('veil')}
 function applyFlags(){
   if(ME)S.login=false;
   var css=[];
@@ -1715,7 +1715,7 @@ applyTexts();renderAcc();
 var h0=(location.hash||'').slice(1);
 var secCss=document.createElement('style');secCss.id='secCss';document.head.appendChild(secCss);
 if(h0==='equipe'){S.login=true;h0='compte'}
-loadFlags().then(unveil);
+loadFlags().then(function(){FL_DONE=true;unveil()});
 setInterval(function(){if(!document.hidden)loadFlags()},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)loadFlags()});
 if(VIEWS.indexOf(h0)>0&&!/[?&](code|error)=/.test(location.search))go(h0);else markNav();
